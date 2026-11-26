@@ -132,17 +132,23 @@ En el computador, las pruebas corren en un entorno que se ha ido acumulando con 
 
 \section*{Parte 2. Romper y arreglar a través de un pull request}
 
+En la rama \texttt{feature/mutante} se introdujo el mismo mutante de la Parte 5 del Laboratorio 6: en \texttt{CalculadoraMulta}, la constante \texttt{MULTA\_MAXIMA} pasó de \texttt{50\_000} a \texttt{60\_000} (commit \texttt{759f1be}). Luego se abrió el pull request \#1 hacia \texttt{main}, y el workflow \texttt{CI} se ejecutó sobre él gracias al evento \texttt{pull\_request}.
+
 \evidencia{E6}{Pull request con el check en rojo}{0,25}
 
-\captura{e6-pr-rojo.png}{E6. Pull request de \texttt{feature/mutante} con el check en rojo.}
+\captura{e6-pr-rojo.png}{E6. El pull request \#1, de \texttt{feature/mutante} hacia \texttt{main}: el commit \texttt{759f1be} y el check \texttt{CI / test (pull\_request)} en rojo.}
 
 \evidencia{E7}{Log de la prueba que falla}{0,2}
 
-\captura{e7-log-falla.png}{E7. Log del job con la prueba que falla, el valor esperado y el obtenido.}
+Fallaron las dos pruebas de \texttt{CalculadoraMultaTest} que llegan al tope. Con 40 días de retraso la multa sin tope sería \$80.000, así que el tope decide el resultado: \prueba{calcular_cuarentaDiasDeRetraso_noPasaDelTope} esperaba 50000 y obtuvo 60000, y \prueba{calcular_monitorConCuarentaDiasDeRetraso_pagaLaMitadDelTope}, que aplica la mitad para los monitores, esperaba 25000 y obtuvo 30000. Las otras 21 pruebas pasaron, Maven terminó con \texttt{BUILD FAILURE} y el paso devolvió el código de salida 1, que es lo que marca el check en rojo.
+
+\captura{e7-log-falla.png}{E7. El log del job \texttt{test}: \texttt{expected: <50000> but was: <60000>}, \texttt{expected: <25000> but was: <30000>} y \texttt{Tests run: 23, Failures: 2}.}
 
 \evidencia{E8}{El mismo pull request en verde}{0,25}
 
-\captura{e8-pr-verde.png}{E8. El pull request con el check en verde después del commit de la corrección.}
+La corrección se hizo en la misma rama con el commit \texttt{a676a15}, que devuelve el tope a \texttt{50\_000}. Al subirlo, el workflow se volvió a ejecutar sobre el pull request y el check pasó a verde. Después se integró el pull request (commit \texttt{2a4e950}). Así, el error nunca llegó a \texttt{main}: el pipeline lo detectó en la rama, antes de integrar.
+
+\captura{e8-pr-verde.png}{E8. El mismo pull request: \texttt{759f1be} con la marca roja, el commit de la corrección \texttt{a676a15} con la verde y \texttt{All checks have passed}.}
 
 \section*{Parte 3. Puertas de calidad}
 
