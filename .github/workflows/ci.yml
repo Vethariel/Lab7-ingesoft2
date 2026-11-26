@@ -20,3 +20,12 @@ jobs:
 
       - name: Ejecutar las pruebas
         run: mvn -B verify          # el mismo comando del README
+
+      - name: Publicar los reportes de pruebas y cobertura
+        uses: actions/upload-artifact@v7
+        if: always()                # se ejecuta aunque un paso anterior falle
+        with:
+          name: reportes
+          path: |
+            target/site/jacoco/
+            target/surefire-reports/
