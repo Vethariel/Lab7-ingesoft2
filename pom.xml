@@ -14,7 +14,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Puerta de calidad del Laboratorio 7: cobertura mínima de líneas de todo el proyecto -->
-    <cobertura.minima>0.80</cobertura.minima>
+    <cobertura.minima>0.99</cobertura.minima>
   </properties>
 
   <dependencyManagement>
