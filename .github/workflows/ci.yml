@@ -20,6 +20,7 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+          cache: maven              # guarda las dependencias entre ejecuciones
 
       - name: Ejecutar las pruebas
         run: mvn -B verify          # el mismo comando del README
@@ -45,6 +46,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
 
       - name: Construir el JAR
         run: mvn -B package -DskipTests   # las pruebas ya pasaron en el job test
