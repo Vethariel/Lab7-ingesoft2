@@ -190,25 +190,57 @@ Al final del job \texttt{test} se agregó un paso con \texttt{actions/upload-art
 
 \section*{Parte 4. Un pipeline de varias etapas}
 
+El \texttt{ci.yml} pasó a tener dos jobs. El primero, \texttt{test}, usa una matriz \texttt{java: ['17', '21']}, de modo que GitHub lanza dos copias del job en paralelo, una por versión; se eligieron 17 porque es la versión mínima que declara el \texttt{pom.xml} (\texttt{maven.compiler.release} 17) y 21 porque es la LTS que usaba el pipeline desde la Parte 1. Cada variante publica sus reportes como \texttt{reportes-java-17} y \texttt{reportes-java-21}: \texttt{upload-artifact} no admite dos artefactos con el mismo nombre en una ejecución, así que el nombre incluye la versión. El segundo job, \texttt{build}, declara \texttt{needs: test}, por lo que solo arranca cuando las dos variantes pasan; construye el JAR con \texttt{mvn -B package -DskipTests} (el equivalente en Maven de \texttt{assemble}, sin repetir las pruebas que ya pasaron) y lo publica como el artefacto \texttt{aplicacion}.
+
+Como los checks ahora se llaman \texttt{test (17)} y \texttt{test (21)}, el ruleset de la Parte 3 se actualizó para exigir esos dos en lugar de \texttt{test}; de lo contrario, el pull request se habría quedado esperando un check que ya no existe. Todo esto entró a \texttt{main} con el pull request \#4.
+
 \evidencia{E13}{Grafo de la ejecución}{0,3}
 
-\captura{e13-grafo.png}{E13. Los dos jobs de la matriz y el job \texttt{build}, que depende de ellos.}
+\captura{e13-grafo.png}{E13. La ejecución \#10: el grupo \emph{Matrix: test} con \texttt{test (17)} y \texttt{test (21)}, conectado al job \texttt{build}, que espera a ambos.}
 
 \evidencia{E14}{Las dos variantes de la matriz en verde}{0,3}
 
-\captura{e14-a-java17.png}{E14 (a). \texttt{test (17)} en verde, con la versión en el log.}
+\captura{e14-a-java17.png}{E14 (a). \texttt{test (17)}: el paso \emph{Instalar el JDK 17} con \texttt{Creating toolchains.xml for JDK version 17 from temurin}.}
 
-\captura{e14-b-java21.png}{E14 (b). \texttt{test (21)} en verde, con la versión en el log.}
+\captura{e14-b-java17-log.png}{E14 (b). \texttt{test (17)}: \texttt{Tests run: 23, Failures: 0} y \texttt{BUILD SUCCESS}.}
+
+\captura{e14-c-java21.png}{E14 (c). \texttt{test (21)}: el paso \emph{Instalar el JDK 21} con \texttt{JDK version 21 from temurin}.}
+
+\captura{e14-d-java21-log.png}{E14 (d). \texttt{test (21)}: \texttt{Tests run: 23, Failures: 0} y \texttt{BUILD SUCCESS}.}
 
 \evidencia{E15}{Artefacto \texttt{aplicacion}}{0,3}
 
-\captura{e15-aplicacion.png}{E15. El artefacto \texttt{aplicacion} descargable en la página de la ejecución.}
+\captura{e15-aplicacion.png}{E15. Los artefactos de la ejecución \#10: \texttt{aplicacion} (el JAR, 9,87 KB) y los reportes de cada variante.}
 
 \evidencia{E16}{Tiempos con y sin caché, y por qué \texttt{build} repite la preparación}{0,3}
 
-% TODO(Parte 4c): tabla de tiempos y explicación.
+Para medir la caché se ejecutó el workflow tres veces sobre el pull request \#4. La primera fue la ejecución \#10, todavía sin la opción \texttt{cache}. Luego se agregó \texttt{cache: maven} a \texttt{setup-java}, lo que disparó la ejecución \#11 (primer intento), y por último se usó \emph{Re-run all jobs} sobre esa misma ejecución (segundo intento). La tabla muestra la duración del paso \emph{Ejecutar las pruebas} en cada caso:
 
-% TODO(Parte 4d): respuesta.
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.6cm}>{\raggedright\arraybackslash}p{3.6cm}cc@{}}
+\hline
+Ejecución & Caché & \texttt{test (17)} & \texttt{test (21)} \\
+\hline
+\#10 & Sin la opción \texttt{cache} & 23~s & 22~s \\
+\#11, intento 1 & Vacía: se llena & 20~s & 22~s \\
+\#11, intento 2 (\emph{Re-run all jobs}) & Se usa & 13~s & 13~s \\
+\hline
+\end{tabular}
+\end{center}
+
+\captura{e16-a-cache1-java17.png}{E16 (a). Intento 1 con caché, \texttt{test (17)}: \emph{Ejecutar las pruebas} en 20~s y \emph{Post Instalar el JDK 17} en 2~s, que es cuando se guarda la caché.}
+
+\captura{e16-b-cache1-java21.png}{E16 (b). Intento 1 con caché, \texttt{test (21)}: \emph{Ejecutar las pruebas} en 22~s.}
+
+\captura{e16-c-cache2-java17.png}{E16 (c). Intento 2 con caché, \texttt{test (17)}: \emph{Ejecutar las pruebas} en 13~s.}
+
+\captura{e16-d-cache2-java21.png}{E16 (d). Intento 2 con caché, \texttt{test (21)}: \emph{Ejecutar las pruebas} en 13~s.}
+
+\captura{e16-e-cache-hit.png}{E16 (e). Intento 2, paso \emph{Instalar el JDK 17}: \texttt{Cache hit}, 41~MB descargados y \texttt{Cache restored from key: setup-java-Linux-x64-maven-\ldots}.}
+
+\textbf{Explicación de la diferencia.} Cada runner arranca con \texttt{\textasciitilde/.m2} vacío, así que, sin caché, \texttt{mvn -B verify} empieza por descargar de Maven Central todos los plugins y dependencias del proyecto (Surefire, JaCoCo, JUnit, Mockito, MockWebServer, Gson\ldots) antes de compilar y probar. En el intento 1, la caché todavía no existía: \texttt{setup-java} no encontró nada que restaurar, Maven descargó todo igual que en la ejecución \#10 y, por eso, el tiempo casi no cambió (20 y 22~s frente a 23 y 22~s). Lo único nuevo fue que, al final del job, el paso \emph{Post Instalar el JDK} guardó \texttt{\textasciitilde/.m2/repository} con una llave calculada a partir del hash del \texttt{pom.xml}; como las dos variantes producen la misma llave, solo una la guardó. En el intento 2, \texttt{setup-java} encontró esa llave y restauró los 41~MB en 1 o 2~s, de modo que Maven ya no descargó nada y el paso de pruebas bajó de 22 a 13~s, alrededor de 40~\% menos. La caché seguirá sirviendo mientras el \texttt{pom.xml} no cambie; si cambia, cambia el hash, la llave ya no coincide y la siguiente ejecución vuelve a llenarla.
+
+\textbf{¿Por qué el job \texttt{build} vuelve a descargar el código y a instalar el entorno en lugar de reutilizar los del job \texttt{test}?} Porque cada job corre en su propio runner: una máquina virtual nueva y aislada que GitHub crea para ese job y destruye al terminar. Los jobs no comparten disco, así que cuando \texttt{build} arranca, la máquina donde corrió \texttt{test} ya no existe, y con ella desaparecieron el código descargado, el JDK y la carpeta \texttt{target/}. De hecho, con la matriz ni siquiera hay \emph{un} job \texttt{test}: hay dos, en dos máquinas distintas, cada una con su propio JDK, así que no habría un único entorno que reutilizar. Este aislamiento es deliberado: cada job parte solo de lo que está en el commit, sin restos de otros jobs, lo que hace que el resultado sea reproducible y que los jobs puedan correr en paralelo. Cuando sí hace falta pasar algo de un job a otro, se hace de forma explícita: con artefactos (\texttt{upload-artifact} en un job y \texttt{download-artifact} en el otro) para archivos producidos, o con la caché para dependencias. Aquí, la caché de Maven es justamente lo que abarata que \texttt{build} repita la preparación.
 
 \section*{Parte 5. Secretos y entrega continua}
 
