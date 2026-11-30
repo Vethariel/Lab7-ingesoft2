@@ -194,6 +194,8 @@ El \texttt{ci.yml} pasó a tener dos jobs. El primero, \texttt{test}, usa una ma
 
 Como los checks ahora se llaman \texttt{test (17)} y \texttt{test (21)}, el ruleset de la Parte 3 se actualizó para exigir esos dos en lugar de \texttt{test}; de lo contrario, el pull request se habría quedado esperando un check que ya no existe. Todo esto entró a \texttt{main} con el pull request \#4.
 
+\captura{p4-ruleset-matriz.png}{El ruleset actualizado: \emph{Require status checks to pass} exige ahora \texttt{test (17)} y \texttt{test (21)}.}
+
 \evidencia{E13}{Grafo de la ejecución}{0,3}
 
 \captura{e13-grafo.png}{E13. La ejecución \#10: el grupo \emph{Matrix: test} con \texttt{test (17)} y \texttt{test (21)}, conectado al job \texttt{build}, que espera a ambos.}
@@ -246,19 +248,27 @@ Ejecución & Caché & \texttt{test (17)} & \texttt{test (21)} \\
 
 \evidencia{E17}{Secreto y valor enmascarado}{0,2}
 
-\captura{e17-a-secreto.png}{E17 (a). El secreto creado: solo se ve su nombre.}
+Las pruebas de \texttt{Prestamos-00} no leen ninguna variable secreta, así que, como indica el enunciado, se creó de todas formas el secreto de repositorio \texttt{JWT\_SECRET} con un valor de prueba y se agregó al job \texttt{test} un paso que intenta imprimirlo. El paso recibe el secreto como variable de entorno (\texttt{env: JWT\_SECRET: \$\{\{ secrets.JWT\_SECRET \}\}}) y ejecuta \texttt{echo "El secreto es \$JWT\_SECRET"}. En el log aparece \texttt{El secreto es ***}: GitHub conoce los valores de los secretos que entrega a cada job y los reemplaza por \texttt{***} en cualquier línea del log donde aparezcan. Además, una vez guardado, el valor ya no se puede volver a ver en la interfaz, solo reemplazarlo; y GitHub tampoco entrega los secretos a los workflows que dispara un pull request desde un fork.
 
-\captura{e17-b-enmascarado.png}{E17 (b). El log con el valor reemplazado por \texttt{***}.}
+\captura{e17-a-secreto.png}{E17 (a). \emph{Settings → Secrets and variables → Actions}: el secreto \texttt{JWT\_SECRET}, del que solo se ve el nombre.}
+
+\captura{e17-b-enmascarado.png}{E17 (b). La ejecución \#14 (pull request \#5), job \texttt{test (17)}: el paso \emph{Intentar imprimir el secreto} muestra \texttt{El secreto es ***}.}
 
 \evidencia{E18}{\texttt{release.yml} y su ejecución}{0,3}
 
-\captura{e18-a-release-yml.png}{E18 (a). \texttt{.github/workflows/release.yml}.}
+El workflow \texttt{Release} se activa solo con el push de una etiqueta que empiece por \texttt{v}. Declara \texttt{permissions: contents: write}, el permiso mínimo para crear una release con el \texttt{GITHUB\_TOKEN} del job, en lugar de dejar los permisos por defecto. Su paso de construcción es \texttt{mvn -B verify}, que ejecuta las 23 pruebas y la verificación de cobertura antes de empaquetar el JAR, así que nunca se publica una versión sin probar. Por último, \texttt{gh release create "\$GITHUB\_REF\_NAME" target/*.jar --generate-notes} crea la release con el nombre de la etiqueta, le adjunta el JAR y genera las notas a partir de los pull requests integrados. El archivo entró a \texttt{main} con el pull request \#5; después se creó la etiqueta con \texttt{git tag v0.7.0} sobre el merge \texttt{c7f21d4} y se subió con \texttt{git push origin v0.7.0}, lo que disparó la ejecución \#1 de \texttt{Release}, en verde en 25~s.
 
-\captura{e18-b-release-verde.png}{E18 (b). Su ejecución en verde.}
+\captura{e18-a-release-yml.png}{E18 (a). \texttt{.github/workflows/release.yml} en el pull request \#5.}
+
+\captura{e18-b-release-verde.png}{E18 (b). La ejecución \#1 del workflow \texttt{Release}, en verde, disparada por la etiqueta \texttt{v0.7.0} sobre el commit \texttt{c7f21d4}.}
 
 \evidencia{E19}{Release \texttt{v0.7.0}}{0,3}
 
-\captura{e19-release.png}{E19. La release \texttt{v0.7.0} con el JAR adjunto y las notas generadas.}
+La release la publicó \texttt{github-actions}, es decir, el propio workflow, sobre la etiqueta \texttt{v0.7.0}. Las notas, generadas automáticamente, listan los cinco pull requests del laboratorio con su autor; y entre los \emph{Assets} está \texttt{Prestamos-00-1.0.jar}, el JAR que construyó el pipeline, junto al código fuente que GitHub agrega a toda release.
+
+\captura{e19-a-release.png}{E19 (a). La release \texttt{v0.7.0} (\emph{Latest}), publicada por \texttt{github-actions}, con las notas generadas a partir de los pull requests.}
+
+\captura{e19-b-assets.png}{E19 (b). Los \emph{Assets} de la release: \texttt{Prestamos-00-1.0.jar} (12,7~KB).}
 
 \evidencia{E20}{¿Entrega continua o despliegue continuo?}{0,2}
 
@@ -277,6 +287,17 @@ Ese es justamente el trabajo con contenedores del Laboratorio 8 y del Prototipo 
 
 \section*{Entrega}
 
-El repositorio \url{\repo} contiene el proyecto, sus workflows en \texttt{.github/workflows/} y todas las ejecuciones en la pestaña Actions.
+El repositorio público \url{\repo} contiene:
+
+\begin{description}
+  \raggedright
+  \item[\texttt{pom.xml} y \texttt{src/}.] El proyecto Maven \texttt{Prestamos-00} del Laboratorio 6, con sus 23 pruebas y las metas de cobertura, entre ellas la puerta de calidad de 80~\% de líneas.
+  \item[\texttt{.github/workflows/ci.yml}.] El pipeline de integración continua: el job \texttt{test} en matriz con Java 17 y 21, con caché de Maven y los reportes como artefactos, y el job \texttt{build}, que publica el JAR como \texttt{aplicacion}.
+  \item[\texttt{.github/workflows/release.yml}.] La entrega continua: con cada etiqueta \texttt{v*}, prueba, construye y publica una release con el JAR, como \texttt{v0.7.0}.
+  \item[El historial de commits.] Los commits del Laboratorio 6, incluidos los de cada ciclo de TDD, y encima los de este laboratorio, integrados a \texttt{main} mediante los pull requests \#1, \#2, \#4 y \#5, protegidos por el ruleset.
+  \item[\texttt{docs/informe.pdf}.] Este informe, cuya fuente está en \texttt{latex/}.
+\end{description}
+
+Todos los workflows y sus ejecuciones se pueden ver en la pestaña Actions del repositorio.
 
 \end{document}
