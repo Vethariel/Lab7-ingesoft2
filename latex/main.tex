@@ -152,25 +152,41 @@ La corrección se hizo en la misma rama con el commit \texttt{a676a15}, que devu
 
 \section*{Parte 3. Puertas de calidad}
 
+Hasta la Parte 2, el check en rojo solo avisaba: nada impedía integrar el pull request o subir un commit directo a \texttt{main}. En esta parte el pipeline pasa a ser una puerta de calidad, es decir, una regla que GitHub hace cumplir.
+
 \evidencia{E9}{Ruleset de \texttt{main}}{0,25}
 
-\captura{e9-ruleset.png}{E9. Ruleset activo con \emph{Require a pull request before merging} y \emph{Require status checks to pass}, con el check \texttt{test}.}
+En \emph{Settings → Rules → Rulesets} se creó un ruleset de rama dirigido a la rama por defecto, \texttt{main}, en estado \emph{Active}. Tiene dos reglas. \emph{Require a pull request before merging} obliga a que todo cambio llegue por un pull request; se dejaron 0 aprobaciones requeridas porque el trabajo es individual. \emph{Require status checks to pass} exige que el check \texttt{test}, del job del mismo nombre en \texttt{ci.yml}, esté en verde antes de integrar.
 
-\evidencia{E10}{GitHub bloquea el cambio}{0,2}
+\captura{e9-a-pull-request.png}{E9 (a). La regla \emph{Require a pull request before merging}, activada.}
 
-\captura{e10-bloqueo.png}{E10. GitHub rechaza el push directo a \texttt{main}.}
+\captura{e9-b-status-checks.png}{E9 (b). La regla \emph{Require status checks to pass}, con el check \texttt{test} de GitHub Actions seleccionado.}
+
+\evidencia{E10}{GitHub bloquea el push directo}{0,2}
+
+Con el ruleset activo, se intentó subir directamente a \texttt{main} el commit de esta misma parte. GitHub lo rechazó con el error \texttt{GH013} y citó las dos reglas incumplidas: \texttt{Changes must be made through a pull request} y \texttt{Required status check "test" is expected}. Por eso el commit se subió a la rama \texttt{feature/puertas-calidad} y entró a \texttt{main} con el pull request \#2, una vez que \texttt{test} pasó.
+
+\captura{e10-bloqueo.png}{E10. \texttt{git push origin main} rechazado: \texttt{push declined due to repository rule violations}.}
 
 \evidencia{E11}{Umbral de cobertura}{0,2}
 
-\captura{e11-a-umbral.png}{E11 (a). Configuración del umbral de 80~\% de líneas en el \texttt{pom.xml}.}
+El proyecto ya tenía, desde el Laboratorio 6, metas por paquete en JaCoCo: 90~\% de líneas en \texttt{domain} y 80~\% en \texttt{data}. A ellas se sumó una regla \texttt{BUNDLE}, que mide todo el proyecto, con un mínimo de líneas cubiertas tomado de la propiedad \texttt{cobertura.minima}, que vale \texttt{0.80}. El objetivo \texttt{check} de JaCoCo corre en la fase \texttt{verify}, así que el mismo \texttt{mvn -B verify} del pipeline falla si la cobertura baja del umbral.
 
-\captura{e11-b-rojo-99.png}{E11 (b). La ejecución en rojo cuando se exigió el 99~\%.}
+Para comprobarlo, en la rama \texttt{feature/cobertura-99} se subió la propiedad a \texttt{0.99} y se abrió el pull request \#3. Las 23 pruebas pasaron, pero JaCoCo rechazó la construcción: \texttt{lines covered ratio is 0.96, but expected minimum is 0.99}. El pull request se cerró sin integrarlo, de modo que \texttt{main} conserva el umbral de 80~\%. La cobertura real es 96~\% (79 de 82 líneas), así que el 80~\% deja margen sin dejar de detectar una caída importante.
+
+\captura{e11-a-umbral.png}{E11 (a). La propiedad \texttt{cobertura.minima} con el umbral de 80~\% en el \texttt{pom.xml}.}
+
+\captura{e11-b-reglas.png}{E11 (b). Las reglas de JaCoCo: \texttt{BUNDLE} con \texttt{\$\{cobertura.minima\}}, y las metas de \texttt{domain} y \texttt{data}.}
+
+\captura{e11-c-rojo-99.png}{E11 (c). La ejecución del pull request \#3 en rojo con el umbral en 99~\%: \texttt{Tests run: 23, Failures: 0}, pero \texttt{Rule violated for bundle} y \texttt{BUILD FAILURE}.}
 
 \evidencia{E12}{Artefacto \texttt{reportes}}{0,15}
 
+Al final del job \texttt{test} se agregó un paso con \texttt{actions/upload-artifact@v7} que publica el artefacto \texttt{reportes}, con el reporte HTML de JaCoCo (\texttt{target/site/jacoco/}) y los resultados de Surefire (\texttt{target/surefire-reports/}). El paso tiene \texttt{if: always()}, así que se ejecuta aunque falle el paso de pruebas: justo cuando el reporte más se necesita. De hecho, la ejecución en rojo del pull request \#3 también publicó su artefacto.
+
 \captura{e12-a-artefacto.png}{E12 (a). El artefacto \texttt{reportes} en la página de la ejecución.}
 
-\captura{e12-b-reporte.png}{E12 (b). El reporte de cobertura abierto después de descargarlo.}
+\captura{e12-b-reporte.png}{E12 (b). El reporte de JaCoCo abierto después de descargar y descomprimir \texttt{reportes}: 100~\% de líneas en \texttt{domain}, 3 líneas sin cubrir en \texttt{data} y 82 líneas en total.}
 
 \section*{Parte 4. Un pipeline de varias etapas}
 
