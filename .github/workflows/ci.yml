@@ -22,6 +22,11 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven              # guarda las dependencias entre ejecuciones
 
+      - name: Intentar imprimir el secreto
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: echo "El secreto es $JWT_SECRET"   # GitHub lo enmascara con ***
+
       - name: Ejecutar las pruebas
         run: mvn -B verify          # el mismo comando del README
 

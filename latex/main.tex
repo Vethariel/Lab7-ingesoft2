@@ -262,7 +262,18 @@ Ejecución & Caché & \texttt{test (17)} & \texttt{test (21)} \\
 
 \evidencia{E20}{¿Entrega continua o despliegue continuo?}{0,2}
 
-% TODO(Parte 5d): respuesta.
+\textbf{¿El pipeline hace entrega continua o despliegue continuo?} Hace \textbf{entrega continua}. Cada cambio que llega a \texttt{main} pasa por el pipeline de CI, que lo prueba en Java 17 y 21, verifica la cobertura y construye el JAR, así que \texttt{main} siempre tiene una versión probada y lista para publicar. Sin embargo, la publicación no es automática: la decide una persona cuando crea y sube una etiqueta \texttt{v*}. Solo entonces \texttt{release.yml} vuelve a probar, construye y publica la release con el JAR. Además, ``publicar'' aquí significa dejar el JAR disponible para descargar en GitHub, no ponerlo a funcionar en ningún servidor. En el despliegue continuo, en cambio, cada cambio que pasa el pipeline terminaría ejecutándose en producción sin intervención humana.
+
+\textbf{¿Qué falta para desplegar la aplicación automáticamente en un servidor?}
+
+\begin{itemize}
+  \item \textbf{Algo que ejecutar.} Hoy \texttt{Prestamos-00} es una biblioteca: tiene el dominio y el adaptador HTTP, pero ninguna clase con \texttt{main} ni un servidor que atienda peticiones. Primero habría que exponer los casos de uso, por ejemplo como una API REST, para tener un proceso que arrancar.
+  \item \textbf{Un artefacto desplegable.} En lugar de un JAR suelto, una imagen de contenedor (un \texttt{Dockerfile} que empaquete el JDK y la aplicación) publicada en un registro como GitHub Container Registry. Así el servidor ejecuta exactamente lo que se probó, sin depender de lo que tenga instalado.
+  \item \textbf{Un destino y credenciales.} Un servidor o servicio en la nube donde correr el contenedor, y los secretos para llegar a él (llaves SSH, tokens del proveedor) guardados como secretos de GitHub, con el mismo cuidado que \texttt{JWT\_SECRET}. Los \emph{environments} de GitHub permiten además separar, por ejemplo, pruebas de producción.
+  \item \textbf{Un job de despliegue.} Un job con \texttt{needs} sobre \texttt{test} y \texttt{build} que, en cada push a \texttt{main}, publique la imagen y la ponga a correr en el servidor, seguido de una verificación de salud y de una forma de volver a la versión anterior si algo falla.
+\end{itemize}
+
+Ese es justamente el trabajo con contenedores del Laboratorio 8 y del Prototipo 3: con la imagen y el job de despliegue, el mismo pipeline pasaría de entrega continua a despliegue continuo.
 
 \section*{Entrega}
 

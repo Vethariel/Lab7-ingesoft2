@@ -11,7 +11,8 @@ Integración continua, puertas de calidad y entrega continua sobre `Prestamos-00
 | Ruta | Qué es |
 | --- | --- |
 | [pom.xml](pom.xml) y [src/](src/) | El proyecto Maven `Prestamos-00` y sus pruebas |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | El pipeline de integración continua: ejecuta `mvn -B verify` en cada push a `main` y en cada pull request |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | El pipeline de integración continua: en cada push a `main` y en cada pull request ejecuta `mvn -B verify` con Java 17 y 21, y luego construye el JAR |
+| [.github/workflows/release.yml](.github/workflows/release.yml) | La entrega continua: al subir una etiqueta `v*`, prueba, construye y publica una release con el JAR |
 | [docs/informe.pdf](docs/informe.pdf) | El informe, con las evidencias E1 a E20 |
 | [latex/](latex/) | La fuente del informe y sus capturas |
 
