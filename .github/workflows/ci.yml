@@ -8,6 +8,34 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ['17', '21']          # dos versiones en paralelo
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar el JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Ejecutar las pruebas
+        run: mvn -B verify          # el mismo comando del README
+
+      - name: Publicar los reportes de pruebas y cobertura
+        uses: actions/upload-artifact@v7
+        if: always()                # se ejecuta aunque un paso anterior falle
+        with:
+          name: reportes-java-${{ matrix.java }}
+          path: |
+            target/site/jacoco/
+            target/surefire-reports/
+
+  build:
+    needs: test                     # espera a que todas las variantes de test pasen
+    runs-on: ubuntu-latest
     steps:
       - name: Descargar el código
         uses: actions/checkout@v7
@@ -18,14 +46,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Ejecutar las pruebas
-        run: mvn -B verify          # el mismo comando del README
+      - name: Construir el JAR
+        run: mvn -B package -DskipTests   # las pruebas ya pasaron en el job test
 
-      - name: Publicar los reportes de pruebas y cobertura
+      - name: Publicar la aplicación
         uses: actions/upload-artifact@v7
-        if: always()                # se ejecuta aunque un paso anterior falle
         with:
-          name: reportes
-          path: |
-            target/site/jacoco/
-            target/surefire-reports/
+          name: aplicacion
+          path: target/*.jar
